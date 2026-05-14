@@ -1,0 +1,6 @@
+bin/
+obj/
+*.user
+*.suo
+*.json
+!*_PR2_data.json
