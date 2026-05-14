@@ -56,6 +56,12 @@ public class Menu
                     case "22": DemoGradePoint(); break;
                     case "23": FindBestStudent(); break;
                     case "24": RunOperatorTests(); break;
+                    case "25": AddStudent(); break;
+                    case "26": AddSpecificStudent(); break;
+                    case "27": ShowAllUniversityMembers(); break;
+                    case "28": CalculateTotalScholarship(); break;
+                    case "29": ShowSpecificType(); break;
+                    case "30": TestHierarchy(); break;
                     case "0": running = false; break;
                     default: Console.WriteLine("  ⚠ Невірний вибір!"); break;
                 }
@@ -104,6 +110,12 @@ public class Menu
         sb.AppendLine("  ║ 22. Демонстрація класу GradePoint                        ║");
         sb.AppendLine("  ║ 23. Знайти найкращого студента                           ║");
         sb.AppendLine("  ║ 24. Тестування всіх перевантажених операторів            ║");
+        sb.AppendLine("  ║ 25. Додати звичайного студента                           ║");
+        sb.AppendLine("  ║ 26. Додати специфічного студента (Відмінник/Іноземець..) ║");
+        sb.AppendLine("  ║ 27. Вивести всіх членів університету (поліморфізм)       ║");
+        sb.AppendLine("  ║ 28. Розрахувати загальну стипендію                       ║");
+        sb.AppendLine("  ║ 29. Показати інформацію про конкретний тип студента      ║");
+        sb.AppendLine("  ║ 30. Тестування ієрархії та Vehicle                       ║");
         sb.AppendLine("  ║ 0.  Вийти                                                ║");
         sb.AppendLine("  ╚══════════════════════════════════════════════════════════╝");
         sb.Append("  Ваш вибір: ");
@@ -413,6 +425,100 @@ public class Menu
         Console.WriteLine($"  Implicit cast double -> GP -> double: {val}");
 
         Console.WriteLine("\n  ✓ Тестування завершено успішно.");
+    }
+
+    private void AddSpecificStudent()
+    {
+        Console.WriteLine("\n  --- ДОДАВАННЯ СПЕЦИФІЧНОГО СТУДЕНТА ---");
+        Console.WriteLine("  1. Відмінник");
+        Console.WriteLine("  2. Іноземний студент");
+        Console.WriteLine("  3. Працюючий студент (з авто)");
+        Console.WriteLine("  4. Магістрант");
+        string choice = ReadString("Ваш вибір");
+
+        string name = ReadString("ПІБ (Прізвище Ім'я По батькові)");
+        string record = ReadString("Залікова (3 цифри)");
+        DateTime dob = ReadDate("Дата народження (дд.мм.рррр)");
+        DateTime enroll = ReadDate("Дата зарахування (дд.мм.рррр)");
+
+        Student s;
+        switch (choice)
+        {
+            case "1":
+                s = new ExcellentStudent(name, dob, record, enroll, ReadString("Тема дослідження")) { Group = _group.GroupName };
+                break;
+            case "2":
+                s = new ForeignStudent(name, dob, record, enroll, ReadString("Країна")) { Group = _group.GroupName };
+                break;
+            case "3":
+                var w = new WorkingStudent(name, dob, record, enroll, ReadString("Компанія")) { Group = _group.GroupName };
+                string hasCar = ReadString("Є автомобіль? (т/н)");
+                if (hasCar.ToLower() == "т")
+                {
+                    w.PersonalVehicle = new Car(ReadString("Марка авто"), (int)ReadDouble("Рік випуску", 1900, 2026), (int)ReadDouble("Кількість місць", 2, 9));
+                }
+                s = w;
+                break;
+            case "4":
+                s = new GraduateStudent(name, dob, record, enroll, ReadString("Тема дисертації")) { Group = _group.GroupName };
+                break;
+            default:
+                Console.WriteLine("  ⚠ Невірний вибір!");
+                return;
+        }
+        
+        s.PersonalEmail = "student@university.com";
+        _group.AddMember(s);
+        _logger.Log("INFO", $"Додано спец. студента: {name}");
+    }
+
+    private void ShowAllUniversityMembers()
+    {
+        Console.WriteLine("\n  --- ВСІ ЧЛЕНИ УНІВЕРСИТЕТУ ---");
+        var members = _group.GetMembersByType<UniversityMember>();
+        if (members.Count == 0) Console.WriteLine("  Група порожня.");
+        else foreach (var m in members) Console.WriteLine($"  → {m.GetInfo()}");
+    }
+
+    private void CalculateTotalScholarship()
+    {
+        Console.WriteLine($"\n  Загальна сума стипендій: {_group.GetTotalScholarship()} грн.");
+    }
+
+    private void ShowSpecificType()
+    {
+        Console.WriteLine("\n  --- ФІЛЬТР ЗА ТИПОМ ---");
+        Console.WriteLine("  1. Всі студенти (Student)");
+        Console.WriteLine("  2. Відмінники (ExcellentStudent)");
+        Console.WriteLine("  3. Працюючі (WorkingStudent)");
+        string choice = ReadString("Ваш вибір");
+
+        IEnumerable<UniversityMember> filtered = choice switch
+        {
+            "1" => _group.GetMembersByType<Student>(),
+            "2" => _group.GetMembersByType<ExcellentStudent>(),
+            "3" => _group.GetMembersByType<WorkingStudent>(),
+            _ => new List<UniversityMember>()
+        };
+
+        foreach (var m in filtered) Console.WriteLine($"  → {m.GetInfo()}");
+    }
+
+    private void TestHierarchy()
+    {
+        Console.WriteLine("\n  --- ТЕСТ ІЄРАРХІЇ ТА VEHICLE ---");
+        
+        Vehicle v1 = new Car("Toyota", 2015, 5);
+        Vehicle v2 = new Bus("Богдан", 2010, 45);
+        Vehicle v3 = new Truck("MAN", 2020, 20.5);
+
+        Console.WriteLine("  " + v1.GetVehicleInfo());
+        Console.WriteLine("  " + v2.GetVehicleInfo());
+        Console.WriteLine("  " + v3.GetVehicleInfo());
+
+        UniversityMember p1 = new ExcellentStudent("Тест Відмінник Відмінникович", new DateTime(2000, 1, 1), "001", DateTime.Now, "AI") { Group = "TEST" };
+        Console.WriteLine($"  Стипендія відмінника: {p1.CalculateScholarship()}");
+        p1.Enroll();
     }
 
     // Helper methods
