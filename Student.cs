@@ -10,13 +10,10 @@ public enum StudentStatus
     Graduated
 }
 
-public class Student : ICloneable
+public class Student : UniversityMember, ICloneable
 {
-    private string _fullName = "";
-    private DateTime _dateOfBirth;
     private string _recordBookNumber = "";
     private double _averageGrade;
-    private string _personalEmail = "";
 
     // --- Lab Grades (1D Array) ---
     public byte[] LabGrades { get; private set; } = new byte[10];
@@ -26,9 +23,8 @@ public class Student : ICloneable
     public int AssignedPortCol { get; set; } = -1;
 
     public Student(string fullName, DateTime dateOfBirth, string recordBookNumber, DateTime enrollmentDate)
+        : base(fullName, dateOfBirth)
     {
-        FullName = fullName;
-        _dateOfBirth = dateOfBirth;
         RecordBookNumber = recordBookNumber;
         EnrollmentDate = enrollmentDate;
 
@@ -38,23 +34,7 @@ public class Student : ICloneable
         LabGrades = new byte[10];
     }
 
-    public string FullName
-    {
-        get => _fullName;
-        set
-        {
-            if (string.IsNullOrWhiteSpace(value))
-                throw new ArgumentException("ПІБ не може бути порожнім!");
-            
-            string cleaned = value.Trim();
-            string[] parts = cleaned.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            
-            if (parts.Length < 3)
-                throw new ArgumentException("ПІБ має містити щонайменше три слова: Прізвище, Ім'я, По батькові!");
-                
-            _fullName = cleaned;
-        }
-    }
+    // FullName is in Person
 
     public string RecordBookNumber
     {
@@ -80,36 +60,12 @@ public class Student : ICloneable
         }
     }
 
-    public string PersonalEmail
-    {
-        get => _personalEmail;
-        set
-        {
-            if (string.IsNullOrWhiteSpace(value))
-                throw new ArgumentException("Email не може бути порожнім!");
-            if (!value.Contains('@') || !value.Contains('.'))
-                throw new ArgumentException("Невірний формат email! Приклад: student@gmail.com");
-            _personalEmail = value.ToLower();
-        }
-    }
+    // PersonalEmail is in Person
 
     public StudentStatus Status { get; set; }
-    public string Notes { get; set; } = "";
     public DateTime EnrollmentDate { get; init; }
     public int GradeChangeCount { get; private set; }
     public required string Group { get; set; }
-
-    public int Age
-    {
-        get
-        {
-            int age = DateTime.Today.Year - _dateOfBirth.Year;
-            if (_dateOfBirth.Date > DateTime.Today.AddYears(-age)) age--;
-            return age;
-        }
-    }
-
-    public DateTime AgeAsDate => _dateOfBirth;
 
     public int YearOfStudy
     {
@@ -196,7 +152,7 @@ public class Student : ICloneable
             sb.AppendLine(new string('=', 55));
             sb.AppendLine($"  ПІБ:               {FullName}");
             sb.AppendLine($"  Група:             {Group}");
-            sb.AppendLine($"  Дата народження:   {_dateOfBirth:dd.MM.yyyy}");
+            sb.AppendLine($"  Дата народження:   {DateOfBirth:dd.MM.yyyy}");
             sb.AppendLine($"  Вік:               {Age} років");
             sb.AppendLine($"  Залікова книжка:   {RecordBookNumber}");
             sb.AppendLine($"  Email:             {PersonalEmail}");
@@ -287,7 +243,7 @@ public class Student : ICloneable
     // ICloneable
     public object Clone()
     {
-        Student clone = new Student(FullName, _dateOfBirth, RecordBookNumber, EnrollmentDate)
+        Student clone = new Student(FullName, DateOfBirth, RecordBookNumber, EnrollmentDate)
         {
             Group = this.Group,
             Status = this.Status,
@@ -295,9 +251,21 @@ public class Student : ICloneable
             AssignedPortRow = this.AssignedPortRow,
             AssignedPortCol = this.AssignedPortCol
         };
-        clone._personalEmail = this._personalEmail;
+        clone.PersonalEmail = this.PersonalEmail;
         clone._averageGrade = this._averageGrade;
         clone.LabGrades = (byte[])this.LabGrades.Clone();
         return clone;
+    }
+
+    public override decimal CalculateScholarship()
+    {
+        if (AverageGrade >= 90) return 2000m;
+        if (AverageGrade >= 75) return 1500m;
+        return 0m;
+    }
+
+    public override string GetInfo()
+    {
+        return $"{base.GetInfo()} | Залікова: {RecordBookNumber} | Середній бал: {AverageGrade} | Статус: {GetStatusText()}";
     }
 }
