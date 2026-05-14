@@ -5,21 +5,22 @@ namespace StudentGroupManagement2;
 
 public class StudentGroup
 {
-    private List<Student> _students;
+    private List<UniversityMember> _members;
     public string GroupName { get; set; }
     public string Specialty { get; set; }
     public int Course { get; set; }
-    public int GroupSize => _students.Count;
+    public int GroupSize => _members.Count;
 
     public double AverageGroupGrade
     {
         get
         {
-            if (_students.Count == 0) return 0;
+            var students = _members.OfType<Student>().ToList();
+            if (students.Count == 0) return 0;
             double sum = 0;
-            foreach (Student s in _students)
+            foreach (Student s in students)
                 sum += s.AverageGrade;
-            return Math.Round(sum / _students.Count, 2);
+            return Math.Round(sum / students.Count, 2);
         }
     }
 
@@ -28,50 +29,71 @@ public class StudentGroup
         GroupName = groupName;
         Specialty = specialty;
         Course = course;
-        _students = new List<Student>();
+        _members = new List<UniversityMember>();
     }
 
-    public void AddStudent(Student student)
+    public void AddMember(UniversityMember member)
     {
-        if (_students.Any(s => s.RecordBookNumber == student.RecordBookNumber))
+        if (member is Student student)
         {
-            Console.WriteLine($"  ⚠ Студент із залікової {student.RecordBookNumber} вже є в групі!");
-            return;
+            if (_members.OfType<Student>().Any(s => s.RecordBookNumber == student.RecordBookNumber))
+            {
+                Console.WriteLine($"  ⚠ Студент із залікової {student.RecordBookNumber} вже є в групі!");
+                return;
+            }
         }
-        _students.Add(student);
-        Console.WriteLine($"  ✓ Студента {student.FullName} додано до групи {GroupName}.");
+        _members.Add(member);
+        Console.WriteLine($"  ✓ Члена {member.FullName} додано до групи {GroupName}.");
+    }
+    
+    // For backwards compatibility
+    public void AddStudent(Student student) => AddMember(student);
+
+    public List<T> GetMembersByType<T>() where T : UniversityMember
+    {
+        return _members.OfType<T>().ToList();
+    }
+
+    public decimal GetTotalScholarship()
+    {
+        decimal total = 0;
+        foreach (var member in _members)
+        {
+            total += member.CalculateScholarship();
+        }
+        return total;
     }
 
     public void RemoveStudent(string recordBookNumber)
     {
-        Student? student = _students.Find(s => s.RecordBookNumber == recordBookNumber);
+        Student? student = FindStudent(recordBookNumber);
         if (student == null)
         {
             Console.WriteLine($"  ⚠ Студента з залікової {recordBookNumber} не знайдено!");
             return;
         }
-        _students.Remove(student);
+        _members.Remove(student);
         Console.WriteLine($"  ✓ Студента {student.FullName} видалено з групи.");
     }
 
     public Student? FindStudent(string recordBookNumber)
     {
-        return _students.Find(s => s.RecordBookNumber == recordBookNumber);
+        return _members.OfType<Student>().FirstOrDefault(s => s.RecordBookNumber == recordBookNumber);
     }
 
     // Indexer []
     public Student? this[string recordBookNumber] => FindStudent(recordBookNumber);
 
-    public List<Student> FindStudentByName(string namePart)
+    public List<UniversityMember> FindStudentByName(string namePart)
     {
-        return _students
+        return _members
             .Where(s => s.FullName.Contains(namePart, StringComparison.OrdinalIgnoreCase))
             .ToList();
     }
 
-    public List<Student> GetExcellentStudents() => _students.Where(s => s.IsExcellent()).ToList();
-    public List<Student> GetFailingStudents() => _students.Where(s => s.IsFailing()).ToList();
-    public List<Student> GetAllStudents() => new List<Student>(_students);
+    public List<Student> GetExcellentStudents() => _members.OfType<Student>().Where(s => s.IsExcellent()).ToList();
+    public List<Student> GetFailingStudents() => _members.OfType<Student>().Where(s => s.IsFailing()).ToList();
+    public List<Student> GetAllStudents() => _members.OfType<Student>().ToList();
 
     // --- PR #2 Specific Methods ---
 
@@ -93,7 +115,7 @@ public class StudentGroup
     public List<Student> GetStudentsByPortStatus(bool isOpen, PortMatrix matrix)
     {
         var result = new List<Student>();
-        foreach (var s in _students)
+        foreach (var s in _members.OfType<Student>())
         {
             if (s.AssignedPortRow != -1)
             {
@@ -130,7 +152,7 @@ public class StudentGroup
         sb.AppendLine("║" + " ГЛОБАЛЬНИЙ ЗВІТ ГРУПИ (StringBuilder Performance Demo)".PadLeft(60) + " ║");
         sb.AppendLine("╠" + new string('═', 70) + "╣");
         
-        foreach (var s in _students)
+        foreach (var s in _members.OfType<Student>())
         {
             sb.AppendLine($"║ Студент: {s.FullName,-30} | Залікова: {s.RecordBookNumber,-10} ║");
             sb.AppendLine($"║   Середній бал: {s.AverageGrade,6} | Оцінки Лаб: {string.Join(", ", s.LabGrades)} ║");
@@ -156,26 +178,33 @@ public class StudentGroup
         string newName = $"{g1.GroupName}+{g2.GroupName}";
         var merged = new StudentGroup(newName, g1.Specialty, g1.Course);
         
-        foreach (var s in g1._students) merged.AddStudent((Student)s.Clone());
-        foreach (var s in g2._students) merged.AddStudent((Student)s.Clone());
+        foreach (var s in g1._members) 
+        {
+            if (s is Student student) merged.AddMember((Student)student.Clone());
+        }
+        foreach (var s in g2._members) 
+        {
+            if (s is Student student) merged.AddMember((Student)student.Clone());
+        }
         
         return merged;
     }
 
     public void MergeGroups(StudentGroup other)
     {
-        foreach (var s in other._students)
+        foreach (var s in other._members)
         {
-            AddStudent((Student)s.Clone());
+            if (s is Student student) AddMember((Student)student.Clone());
         }
     }
 
     public Student? BestStudent()
     {
-        if (_students.Count == 0) return null;
+        var students = _members.OfType<Student>().ToList();
+        if (students.Count == 0) return null;
         
-        Student best = _students[0];
-        foreach (var s in _students.Skip(1))
+        Student best = students[0];
+        foreach (var s in students.Skip(1))
         {
             if (s > best) // Using overloaded > operator
                 best = s;
@@ -188,12 +217,14 @@ public class StudentGroup
         var sb = new StringBuilder();
         sb.AppendLine("\n  ─── СТАТИСТИКА ГРУПИ ───");
         sb.AppendLine($"  Група: {GroupName} | Спеціальність: {Specialty} | Курс: {Course}");
-        sb.AppendLine($"  Студентів: {GroupSize}");
+        sb.AppendLine($"  Членів: {GroupSize}");
         sb.AppendLine($"  Середній бал групи: {AverageGroupGrade}");
+        sb.AppendLine($"  Загальна стипендія: {GetTotalScholarship()}");
 
         int excellent = GetExcellentStudents().Count;
         int failing = GetFailingStudents().Count;
-        double percentExcellent = GroupSize > 0 ? Math.Round((double)excellent / GroupSize * 100, 1) : 0;
+        int studentsCount = _members.OfType<Student>().Count();
+        double percentExcellent = studentsCount > 0 ? Math.Round((double)excellent / studentsCount * 100, 1) : 0;
 
         sb.AppendLine($"  Відмінників: {excellent} ({percentExcellent}%)");
         sb.AppendLine($"  Загроза відрахування: {failing}");
@@ -203,14 +234,14 @@ public class StudentGroup
 
     public string SearchByNameFragment(string fragment)
     {
-        var found = _students.Where(s => s.FullName.Contains(fragment, StringComparison.OrdinalIgnoreCase)).ToList();
+        var found = _members.Where(s => s.FullName.Contains(fragment, StringComparison.OrdinalIgnoreCase)).ToList();
         if (found.Count == 0) return "  ⚠ Студентів за фрагментом '" + fragment + "' не знайдено.";
 
         var sb = new StringBuilder();
         sb.AppendLine($"\n  Результати пошуку за фрагментом '{fragment}':");
         foreach (var s in found)
         {
-            sb.AppendLine($"  → {s.GetFormattedInfo()}");
+            sb.AppendLine($"  → {s.GetInfo()}");
         }
         return sb.ToString();
     }
@@ -219,9 +250,12 @@ public class StudentGroup
     {
         var sb = new StringBuilder();
         sb.AppendLine("FullName;DateOfBirth;RecordBookNumber;AverageGrade;Email;Status;EnrollmentDate;Notes;Group");
-        foreach (var s in _students)
+        foreach (var m in _members)
         {
-            sb.AppendLine($"{s.FullName};{s.AgeAsDate:dd.MM.yyyy};{s.RecordBookNumber};{s.AverageGrade};{s.PersonalEmail};{s.Status};{s.EnrollmentDate:dd.MM.yyyy};{s.Notes};{s.Group}");
+            if (m is Student s)
+            {
+                sb.AppendLine($"{s.FullName};{s.DateOfBirth:dd.MM.yyyy};{s.RecordBookNumber};{s.AverageGrade};{s.PersonalEmail};{s.Status};{s.EnrollmentDate:dd.MM.yyyy};{s.Notes};{s.Group}");
+            }
         }
         return sb.ToString();
     }
@@ -259,7 +293,7 @@ public class StudentGroup
                 
                 if (parts.Length > 7) s.Notes = parts[7].Trim();
 
-                AddStudent(s);
+                AddMember(s);
                 count++;
             }
             catch (Exception ex)
@@ -277,10 +311,10 @@ public class StudentGroup
             GroupName = this.GroupName,
             Specialty = this.Specialty,
             Course = this.Course,
-            Students = _students.Select(s => new StudentData
+            Students = _members.OfType<Student>().Select(s => new StudentData
             {
                 FullName = s.FullName,
-                DateOfBirth = s.AgeAsDate,
+                DateOfBirth = s.DateOfBirth,
                 RecordBookNumber = s.RecordBookNumber,
                 AverageGrade = s.AverageGrade,
                 Status = s.Status.ToString(),
@@ -328,7 +362,7 @@ public class StudentGroup
                     for (int i = 0; i < Math.Min(10, sd.LabGrades.Length); i++)
                         student.AddLabGrade(i + 1, sd.LabGrades[i]);
 
-                group._students.Add(student);
+                group.AddMember(student);
             }
             return group;
         }
